@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | EventNexus</title>
+    <link rel="stylesheet" href="css/style.css">
+    <meta name="description" content="Next-Gen College Event Registration & Check-in System">
+</head>
+
+<body>
+    <header>
+        <a href="index.html" class="logo">EventNexus</a>
+        <nav class="nav-links">
+            <a href="index.html">Register</a>
+            <a href="checkin.html">Check-in</a>
+            <a href="dashboard.html">Dashboard</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <!-- Admin Authentication -->
+        <div class="glass-card auth-box" id="auth-section" style="max-width: 400px; width: 100%;">
+            <h1 class="title">Admin Access</h1>
+            <p class="subtitle">Please enter the dashboard password.</p>
+            <div class="form-group">
+                <input type="password" id="admin-password" placeholder="Enter password...">
+            </div>
+            <p id="auth-error"
+                style="color: #e74c3c; display: none; margin-bottom: 10px; font-size: 0.9rem; text-align: center;">
+                Incorrect password.</p>
+            <button class="btn" onclick="checkPassword()">Log In</button>
+        </div>
+
+        <div id="main-content" style="width: 100%; max-width: 1000px; display: none;">
+            <h1 class="title" style="text-align: left; margin-bottom: 30px;">Event Overview</h1>
+
+            <div class="dashboard-grid">
+                <div class="stat-card">
+                    <h3 id="stat-total">0</h3>
+                    <p class="subtitle" style="margin:0">Total Registrations</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="stat-checked">0</h3>
+                    <p class="subtitle" style="margin:0">Checked In</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="stat-percent">0%</h3>
+                    <p class="subtitle" style="margin:0">Attendance Rate</p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2 style="margin: 0;">Recent Activity</h2>
+                    <button class="btn"
+                        style="width: auto; padding: 10px 20px; margin-top: 0; background: linear-gradient(135deg, #00b09b, #96c93d);"
+                        onclick="downloadCSV()">⬇️ Export All Data</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Student ID</th>
+                            <th>Event</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Rows injected via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script src="config.js"></script>
+    <script>
+        async function loadStats() {
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/stats`);
+                const data = await res.json();
+
+                document.getElementById('stat-total').innerText = data.total;
+                document.getElementById('stat-checked').innerText = data.checked_in;
+                document.getElementById('stat-percent').innerText = data.total > 0 ?
+                    Math.round((data.checked_in / data.total) * 100) + '%' : '0%';
+
+                const tbody = document.getElementById('table-body');
+                tbody.innerHTML = '';
+
+                data.recent.forEach(attendee => {
+                    const tr = document.createElement('tr');
+
+                    const badgeClass = attendee.checked_in ? 'check-in' : 'pending';
+                    const badgeText = attendee.checked_in ? 'In Event' : 'Pending';
+
+                    tr.innerHTML = `
+                    <td><strong>${attendee.name}</strong><br><small style="color:var(--text-muted)">${attendee.email}</small></td>
+                    <td>${attendee.student_id}</td>
+                    <td>${attendee.event}</td>
+                    <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+                `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error("Failed to load stats", err);
+            }
+        }
+
+        let statInterval;
+
+        function checkPassword() {
+            const pwd = document.getElementById('admin-password').value;
+            if (pwd === 'admin123') { // Simple prototype password
+                document.getElementById('auth-section').style.display = 'none';
+                document.getElementById('main-content').style.display = 'block';
+
+                // Load initially and refresh every 5 seconds
+                loadStats();
+                statInterval = setInterval(loadStats, 5000);
+            } else {
+                document.getElementById('auth-error').style.display = 'block';
+                document.getElementById('admin-password').value = '';
+            }
+        }
+
+        async function downloadCSV() {
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/export`);
+                const data = await res.json();
+
+                if (data.success) {
+                    const blob = new Blob([data.csv_data], { type: 'text/csv' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.setAttribute('hidden', '');
+                    a.setAttribute('href', url);
+                    a.setAttribute('download', 'Event_Attendees.csv');
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                } else {
+                    alert("Failed to export data.");
+                }
+            } catch (err) {
+                console.error("Export error", err);
+                alert("Server error during export.");
+            }
+        }
+    </script>
+</body>
+
+</html>
